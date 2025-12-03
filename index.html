@@ -1,0 +1,719 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Zeitreise: Tense Challenge</title>
+    <style>
+        :root {
+            --past-col: #ffb3b3;   
+            --pres-col: #fffebb;   
+            --fut-col: #c4f0ff;    
+            --german-black: #1a1a1a;
+            --german-red: #dd0000;
+            --german-gold: #ffcc00;
+        }
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--german-black);
+            touch-action: manipulation;
+        }
+
+        /* --- UI OVERLAY --- */
+        #ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 70px;
+            background: linear-gradient(180deg, rgba(0,0,0,0.95) 0%, rgba(30,30,30,0.8) 100%);
+            border-bottom: 3px solid var(--german-gold);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0 15px;
+            z-index: 100;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.5);
+            transition: opacity 0.3s;
+        }
+
+        .stat-group {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .stat-label {
+            font-size: 0.65rem;
+            color: #aaa;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 2px;
+        }
+
+        .stat-value {
+            font-size: 1.1rem;
+            font-weight: 800;
+            color: white;
+        }
+
+        #lives-display { color: var(--german-red); letter-spacing: 2px; font-size: 1.3rem; }
+        #score-display { color: var(--german-gold); }
+        #multiplier-display { color: #00ff00; }
+
+        /* --- GAME BOARD --- */
+        #game-container {
+            display: flex;
+            height: 100vh;
+            width: 100vw;
+            position: relative;
+        }
+
+        .lane {
+            flex: 1;
+            height: 100%;
+            border-right: 1px solid rgba(0,0,0,0.1);
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-end;
+            align-items: center;
+            padding-bottom: 30px;
+            font-size: 1.2rem;
+            font-weight: 900;
+            text-align: center;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            color: rgba(0,0,0,0.3);
+            transition: background-color 0.2s;
+        }
+
+        #lane-past { background: linear-gradient(to bottom, #fff0f0, var(--past-col)); }
+        #lane-present { background: linear-gradient(to bottom, #fffff0, var(--pres-col)); }
+        #lane-future { background: linear-gradient(to bottom, #f0fbff, var(--fut-col)); }
+
+        /* --- FALLING WORDS --- */
+        .word-block {
+            position: absolute;
+            background: white;
+            padding: 12px 15px;
+            border-radius: 8px;
+            box-shadow: 0 6px 12px rgba(0,0,0,0.3);
+            font-weight: 700;
+            font-size: 0.85rem; 
+            text-align: center;
+            width: 32vw; 
+            max-width: 280px;
+            word-wrap: break-word;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 50;
+            border-left: 5px solid var(--german-gold);
+            color: #222;
+        }
+
+        /* --- MODALS (Start/End) --- */
+        .modal {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: linear-gradient(135deg, #111 20%, #400 60%, #540 100%);
+            color: white;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 200;
+            text-align: center;
+            padding: 20px;
+            transition: opacity 0.3s;
+        }
+
+        .hidden { display: none !important; opacity: 0; pointer-events: none; }
+
+        h1 {
+            margin: 0 0 10px 0;
+            color: var(--german-gold);
+            font-size: 2.5rem;
+            text-shadow: 2px 2px 0px var(--german-red);
+            font-weight: 900;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+
+        .btn {
+            background: var(--german-gold);
+            color: black;
+            border: 2px solid white;
+            padding: 15px 60px;
+            font-size: 1.2rem;
+            font-weight: 900;
+            cursor: pointer;
+            border-radius: 50px;
+            margin-top: 20px;
+            box-shadow: 0 0 20px rgba(255, 204, 0, 0.4);
+            transition: transform 0.1s;
+            text-transform: uppercase;
+        }
+        .btn:active { transform: scale(0.95); }
+
+        .tips-container {
+            text-align: left;
+            background: rgba(0,0,0,0.6);
+            padding: 20px;
+            border-radius: 12px;
+            margin-bottom: 20px;
+            max-width: 550px;
+            border-left: 4px solid var(--german-red);
+        }
+
+        .tip-box { margin-bottom: 15px; }
+        .tip-title { color: var(--german-gold); font-weight: bold; font-size: 1rem; text-transform: uppercase; }
+        .tip-rule { font-size: 0.9rem; color: #ddd; margin: 2px 0; }
+        .tip-ex { font-style: italic; color: #aaa; font-size: 0.85rem; border-left: 2px solid #555; padding-left: 8px; margin-top: 4px; }
+
+        .end-stat { font-size: 1.2rem; margin: 10px 0; color: #ddd; }
+        .highlight-stat { color: var(--german-gold); font-weight: bold; font-size: 1.8rem; }
+
+    </style>
+</head>
+<body>
+
+    <div id="ui-layer" class="hidden">
+        <div class="stat-group">
+            <span class="stat-label">Lives</span>
+            <span id="lives-display">❤❤❤❤❤</span>
+        </div>
+        <div class="stat-group">
+            <span class="stat-label">Score</span>
+            <span id="score-display" class="stat-value">0</span>
+        </div>
+        <div class="stat-group">
+            <span class="stat-label">Streak</span>
+            <span id="streak-display" class="stat-value">0</span>
+        </div>
+        <div class="stat-group">
+            <span class="stat-label">Bonus</span>
+            <span id="multiplier-display" class="stat-value">x1</span>
+        </div>
+    </div>
+
+    <div id="game-container">
+        <div id="lane-past" class="lane">Past<br><span style="font-size:0.8rem; opacity:0.6;">Vergangenheit</span></div>
+        <div id="lane-present" class="lane">Present<br><span style="font-size:0.8rem; opacity:0.6;">Gegenwart</span></div>
+        <div id="lane-future" class="lane">Future<br><span style="font-size:0.8rem; opacity:0.6;">Zukunft</span></div>
+    </div>
+
+    <div id="start-screen" class="modal">
+        <h1>Zeitreise</h1>
+        <div style="color: white; margin-bottom: 15px; font-weight: bold;">DAS TEMPORALE QUIZ</div>
+        
+        <div class="tips-container">
+            <div class="tip-box">
+                <div class="tip-title">1. Past (Vergangenheit)</div>
+                <div class="tip-rule">Look for <strong>ge-</strong> words. Be careful: some use <em>haben</em> and some use <em>sein</em> (movement)!</div>
+                <div class="tip-ex">Ex: "Ich <strong>bin</strong> <strong>ge</strong>gangen"</div>
+            </div>
+            
+            <div class="tip-box">
+                <div class="tip-title">2. Present (Gegenwart)</div>
+                <div class="tip-rule">Happening now. No <em>ge-</em>, no <em>werden</em> (at start).</div>
+                <div class="tip-ex">Ex: "Ich <strong>trage</strong> eine Uniform"</div>
+            </div>
+
+            <div class="tip-box">
+                <div class="tip-title">3. Future (Zukunft)</div>
+                <div class="tip-rule">Look for the helper <strong>werden</strong> + an infinitive at the end.</div>
+                <div class="tip-ex">Ex: "Ich <strong>werde</strong> reisen"</div>
+            </div>
+        </div>
+        
+        <p style="opacity:0.6; font-size:0.8rem; margin-top:0;">Double Tap or Down Arrow to Drop Fast</p>
+        <button class="btn" onclick="startGame()">START GAME</button>
+    </div>
+
+    <div id="game-over-screen" class="modal hidden">
+        <h1 style="color: var(--german-red); text-shadow:none;">GAME OVER</h1>
+        
+        <div class="end-stat">Final Score</div>
+        <div id="final-score" class="highlight-stat">0</div>
+        
+        <div class="end-stat">Best Streak</div>
+        <div id="final-best-streak" class="highlight-stat">0</div>
+        
+        <button class="btn" onclick="returnToStart()">PLAY AGAIN</button>
+    </div>
+
+<script>
+    // --- CONFIG ---
+    const MAX_LIVES = 5;
+    const BASE_SPEED_PCT = 0.15; 
+    const STREAK_SPEED_BOOST = 0.02; 
+    const MAX_SPEED_PCT = 0.80; 
+
+    // --- DATA: 160 SENTENCES (20 per Topic) ---
+    // 0 = Past (Pink), 1 = Present (Yellow), 2 = Future (Blue)
+    const masterSentences = [
+        
+        // --- TOPIC 1: FESTIVALS & FAMILY (K3) ---
+        {text: "Wir haben gestern Weihnachten gefeiert.", type: 0},
+        {text: "Ich bin zur Party gegangen.", type: 0}, // Sein
+        {text: "Wir haben viel getanzt.", type: 0},
+        {text: "Das Fest war sehr laut.", type: 0}, // Imperfect (1/6 Past)
+        {text: "Sie hat ein Lied gesungen.", type: 0},
+        {text: "Ich habe nette Leute kennengelernt.", type: 0},
+        {text: "Ich habe eine gute Beziehung zu ihm.", type: 1},
+        {text: "Er ist ein gutes Vorbild.", type: 1},
+        {text: "Wir feiern oft Weihnachten.", type: 1},
+        {text: "Sie trägt keine Brille.", type: 1},
+        {text: "Ich verstehe mich gut mit ihr.", type: 1},
+        {text: "Meine Eltern sind freundlich.", type: 1},
+        {text: "Wir werden Silvester feiern.", type: 2},
+        {text: "Ich werde meinen Geburtstag feiern.", type: 2},
+        {text: "Es wird eine Party geben.", type: 2},
+        {text: "Wir werden viel essen.", type: 2},
+        {text: "Er wird Musik hören.", type: 2},
+        {text: "Sie wird tanzen.", type: 2},
+        {text: "Du wirst Spaß haben.", type: 2},
+        {text: "Es wird toll sein.", type: 2},
+
+        // --- TOPIC 2: HEALTH & FOOD (K4) ---
+        {text: "Ich hatte Bauchschmerzen.", type: 0}, // Imperfect (1/6 Past)
+        {text: "Ich bin schwimmen gegangen.", type: 0}, // Sein
+        {text: "Ich habe mir das Bein gebrochen.", type: 0},
+        {text: "Wir haben Gemüse gegessen.", type: 0},
+        {text: "Er hat Sport getrieben.", type: 0},
+        {text: "Sie hat schlecht geschlafen.", type: 0},
+        {text: "Mein Kopf tut weh.", type: 1},
+        {text: "Ich esse gern Obst.", type: 1},
+        {text: "Wir treiben regelmäßig Sport.", type: 1},
+        {text: "Ich fühle mich nicht gut.", type: 1},
+        {text: "Er nimmt eine Tablette.", type: 1},
+        {text: "Sie hat Zahnschmerzen.", type: 1},
+        {text: "Das Messer ist schmutzig.", type: 1},
+        {text: "Ich werde gesünder essen.", type: 2},
+        {text: "Wir werden Sport treiben.", type: 2},
+        {text: "Er wird ins Krankenhaus gehen.", type: 2},
+        {text: "Sie wird im Bett bleiben.", type: 2},
+        {text: "Du wirst dich besser fühlen.", type: 2},
+        {text: "Ich werde Wasser trinken.", type: 2},
+        {text: "Wir werden fit werden.", type: 2},
+
+        // --- TOPIC 3: FUTURE & JOBS (K8) ---
+        {text: "Ich habe einen Job gefunden.", type: 0},
+        {text: "Wir haben Geld verdient.", type: 0},
+        {text: "Er hat eine Ausbildung gemacht.", type: 0},
+        {text: "Sie hat mit Kindern gearbeitet.", type: 0},
+        {text: "Ich habe Erfahrungen gesammelt.", type: 0},
+        {text: "Die Arbeit war wichtig.", type: 0}, // Imperfect (1/6 Past)
+        {text: "Ich will Lehrer werden.", type: 1}, 
+        {text: "Ich arbeite gut im Team.", type: 1},
+        {text: "Er zeigt Initiative.", type: 1},
+        {text: "Meine Stärke ist Geduld.", type: 1},
+        {text: "Wir lernen an der Uni.", type: 1},
+        {text: "Ich bin kreativ.", type: 1},
+        {text: "Sie hat gute Qualifikationen.", type: 1},
+        {text: "Ich werde an der Uni studieren.", type: 2},
+        {text: "Wir werden um die Welt reisen.", type: 2},
+        {text: "Ich werde viel Geld verdienen.", type: 2},
+        {text: "Du wirst Arbeit finden.", type: 2},
+        {text: "Er wird Arzt werden.", type: 2},
+        {text: "Sie wird Freiwilligenarbeit machen.", type: 2},
+        {text: "Wir werden erfolgreich sein.", type: 2},
+
+        // --- TOPIC 4: LEISURE & TECH (K2) ---
+        {text: "Der Film war spannend.", type: 0}, // Imperfect (1/6 Past)
+        {text: "Ich habe Musik gehört.", type: 0},
+        {text: "Wir haben ferngesehen.", type: 0},
+        {text: "Er hat am Computer gespielt.", type: 0},
+        {text: "Sie hat Fotos hochgeladen.", type: 0},
+        {text: "Ich habe Apps heruntergeladen.", type: 0},
+        {text: "Ich lese gern Bücher.", type: 1},
+        {text: "Wir nutzen soziale Medien.", type: 1},
+        {text: "Er sieht jeden Abend fern.", type: 1},
+        {text: "Sie streamt Musik.", type: 1},
+        {text: "Ich chatte mit Freunden.", type: 1},
+        {text: "Das Handy ist wichtig.", type: 1},
+        {text: "Ich gehe ins Kino.", type: 1},
+        {text: "Ich werde Fotos machen.", type: 2},
+        {text: "Wir werden ins Theater gehen.", type: 2},
+        {text: "Der Film wird lustig sein.", type: 2},
+        {text: "Ich werde dich anrufen.", type: 2},
+        {text: "Er wird eine Serie sehen.", type: 2},
+        {text: "Wir werden Fußball spielen.", type: 2},
+        {text: "Sie wird online gehen.", type: 2},
+
+        // --- TOPIC 5: HOLIDAYS (K6) ---
+        {text: "Wir haben im Hotel übernachtet.", type: 0},
+        {text: "Das Wetter war neblig.", type: 0}, // Imperfect (1/6 Past)
+        {text: "Ich habe meinen Pass verloren.", type: 0},
+        {text: "Es hat viel geregnet.", type: 0},
+        {text: "Wir haben ein Schloss besichtigt.", type: 0},
+        {text: "Ich bin nach Spanien gefahren.", type: 0}, // Sein
+        {text: "Ich liege gern am Strand.", type: 1},
+        {text: "Das Hotel ist schmutzig.", type: 1},
+        {text: "Wir wandern in den Bergen.", type: 1},
+        {text: "Ich reserviere ein Zimmer.", type: 1},
+        {text: "Die Aussicht ist schön.", type: 1},
+        {text: "Ich beschwere mich über das Bett.", type: 1},
+        {text: "Wir reisen mit dem Zug.", type: 1},
+        {text: "Wir werden nach Italien fliegen.", type: 2},
+        {text: "Ich werde mich beschweren.", type: 2},
+        {text: "Wir werden morgen abreisen.", type: 2},
+        {text: "Er wird im Meer schwimmen.", type: 2},
+        {text: "Sie wird Fotos machen.", type: 2},
+        {text: "Das Wetter wird sonnig sein.", type: 2},
+        {text: "Ihr werdet einen Ausflug machen.", type: 2},
+
+        // --- TOPIC 6: SCHOOL (K1) ---
+        {text: "Ich habe Mathe gelernt.", type: 0},
+        {text: "Es gab viele Hausaufgaben.", type: 0}, // Imperfect (1/6 Past)
+        {text: "Wir sind zur Schule gegangen.", type: 0}, // Sein
+        {text: "Ich habe einen Kuli gekauft.", type: 0},
+        {text: "Wir haben Fußball gespielt.", type: 0},
+        {text: "Ich habe die Uniform getragen.", type: 0},
+        {text: "Ich trage eine rote Krawatte.", type: 1},
+        {text: "Wir müssen leise sein.", type: 1},
+        {text: "Mein Lieblingsfach ist Sport.", type: 1},
+        {text: "Ich habe fünf Stunden.", type: 1},
+        {text: "Ich esse in der Kantine.", type: 1},
+        {text: "Ich finde Geschichte langweilig.", type: 1},
+        {text: "Wir plaudern in der Pause.", type: 1},
+        {text: "Ich werde Biologie wählen.", type: 2},
+        {text: "Wir werden Prüfungen haben.", type: 2},
+        {text: "Ich werde viel lernen.", type: 2},
+        {text: "Die Schule wird enden.", type: 2},
+        {text: "Wir werden auf die Uni gehen.", type: 2},
+        {text: "Sie wird Erfolg haben.", type: 2},
+        {text: "Er wird Hausaufgaben machen.", type: 2},
+
+        // --- TOPIC 7: TOWN & HOME (K5) ---
+        {text: "Das Haus war sehr alt.", type: 0}, // Imperfect (1/6 Past)
+        {text: "Ich habe ein Hemd gekauft.", type: 0},
+        {text: "Der Zug ist angekommen.", type: 0}, // Sein
+        {text: "Wir sind mit dem Bus gefahren.", type: 0}, // Sein
+        {text: "Ich habe das Kleid anprobiert.", type: 0},
+        {text: "Wir haben in der Stadt gewohnt.", type: 0},
+        {text: "Ich wohne in einem Dorf.", type: 1},
+        {text: "Es gibt viel Verkehr.", type: 1},
+        {text: "Ich probiere die Hose an.", type: 1},
+        {text: "Wir parken in der Garage.", type: 1},
+        {text: "Ich schlafe im Schlafzimmer.", type: 1},
+        {text: "Der Bus fährt ab.", type: 1},
+        {text: "Die Gegend ist ruhig.", type: 1},
+        {text: "Wir werden im Dorf wohnen.", type: 2},
+        {text: "Ich werde einkaufen gehen.", type: 2},
+        {text: "Der Bus wird abfahren.", type: 2},
+        {text: "Sie wird im Garten arbeiten.", type: 2},
+        {text: "Wir werden in der Stadt sein.", type: 2},
+        {text: "Ich werde den Zug nehmen.", type: 2},
+        {text: "Es wird Geschäfte geben.", type: 2},
+
+        // --- TOPIC 8: GLOBAL ISSUES (K7) ---
+        {text: "Es gab viel Müll.", type: 0}, // Imperfect (1/6 Past)
+        {text: "Wir haben Müll getrennt.", type: 0},
+        {text: "Ich habe gegen Rassismus gekämpft.", type: 0},
+        {text: "Die Temperaturen sind gestiegen.", type: 0}, // Sein
+        {text: "Wir haben Menschen geholfen.", type: 0},
+        {text: "Er hat eine Organisation gegründet.", type: 0},
+        {text: "Ich recycle Plastik.", type: 1},
+        {text: "Wir sparen Wasser.", type: 1},
+        {text: "Ich mache das Licht aus.", type: 1},
+        {text: "Die Umwelt ist wichtig.", type: 1},
+        {text: "Wir kaufen nachhaltige Produkte.", type: 1},
+        {text: "Ich trenne Glas.", type: 1},
+        {text: "Ich habe Angst vor Diskriminierung.", type: 1},
+        {text: "Wir werden die Welt verbessern.", type: 2},
+        {text: "Die Temperaturen werden steigen.", type: 2},
+        {text: "Ich werde Menschen helfen.", type: 2},
+        {text: "Wir werden Energie sparen.", type: 2},
+        {text: "Es wird Probleme geben.", type: 2},
+        {text: "Du wirst etwas tun.", type: 2},
+        {text: "Sie wird Wasser sparen.", type: 2}
+    ];
+
+    // --- STATE ---
+    let sentenceDeck = [];
+    let activeWord = null;
+    let activeData = null; 
+    let gameLoopId;
+    
+    let score = 0;
+    let streak = 0;
+    let bestStreak = 0;
+    let lives = MAX_LIVES;
+    let multiplier = 1;
+    let lastTap = 0; 
+    
+    // UI Elements
+    const gameContainer = document.getElementById('game-container');
+    const scoreDisplay = document.getElementById('score-display');
+    const streakDisplay = document.getElementById('streak-display');
+    const livesDisplay = document.getElementById('lives-display');
+    const multiplierDisplay = document.getElementById('multiplier-display');
+    const uiLayer = document.getElementById('ui-layer');
+
+    function returnToStart() {
+        // Clear Game Over Screen
+        document.getElementById('game-over-screen').classList.add('hidden');
+        // Show Start Screen
+        document.getElementById('start-screen').classList.remove('hidden');
+        // Hide UI
+        uiLayer.classList.add('hidden');
+        // Clean board
+        document.querySelectorAll('.word-block').forEach(w => w.remove());
+        activeWord = null;
+    }
+
+    function startGame() {
+        document.getElementById('start-screen').classList.add('hidden');
+        uiLayer.classList.remove('hidden');
+        
+        // Initialize Deck
+        shuffleDeck();
+        
+        resetGameVars();
+        spawnWord();
+        gameLoop();
+    }
+
+    function resetGameVars() {
+        score = 0; 
+        streak = 0; 
+        bestStreak = 0;
+        lives = MAX_LIVES; 
+        multiplier = 1;
+        updateUI();
+    }
+
+    // Fisher-Yates Shuffle ensures random order without repeats until empty
+    function shuffleDeck() {
+        sentenceDeck = [...masterSentences]; 
+        for (let i = sentenceDeck.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [sentenceDeck[i], sentenceDeck[j]] = [sentenceDeck[j], sentenceDeck[i]];
+        }
+    }
+
+    function getNextSentence() {
+        if (sentenceDeck.length === 0) {
+            shuffleDeck(); // Reshuffle if empty
+        }
+        return sentenceDeck.pop();
+    }
+
+    function getCurrentSpeed() {
+        const vh = window.innerHeight; 
+        let pct = BASE_SPEED_PCT + (streak * STREAK_SPEED_BOOST);
+        if (pct > MAX_SPEED_PCT) pct = MAX_SPEED_PCT;
+        return (vh * pct) / 100; 
+    }
+
+    function spawnWord() {
+        if(activeWord || lives <= 0) return;
+
+        // Get unique sentence from deck
+        const sentence = getNextSentence();
+
+        const el = document.createElement('div');
+        el.classList.add('word-block');
+        el.innerHTML = sentence.text;
+        
+        // Random spawn logic (favor incorrect lanes to force movement)
+        let spawnLane;
+        const correctLane = sentence.type;
+        const forceMove = Math.random() < 0.75; 
+
+        if (forceMove) {
+            const possibleLanes = [0, 1, 2].filter(l => l !== correctLane);
+            spawnLane = possibleLanes[Math.floor(Math.random() * possibleLanes.length)];
+        } else {
+            spawnLane = correctLane; 
+        }
+
+        gameContainer.appendChild(el);
+        activeWord = el;
+        
+        activeData = {
+            el: el,
+            type: sentence.type,
+            y: -150, 
+            currentLaneIndex: spawnLane, 
+            isDragging: false
+        };
+
+        updateHorizontalPos();
+    }
+
+    function updateHorizontalPos() {
+        if (!activeWord) return;
+        const laneWidth = window.innerWidth / 3;
+        const centerX = (activeData.currentLaneIndex * laneWidth) + (laneWidth / 2);
+        activeWord.style.left = centerX + 'px';
+    }
+
+    function gameLoop() {
+        if (!activeWord) {
+            if (lives > 0) spawnWord();
+        } else {
+            activeData.y += getCurrentSpeed();
+            activeWord.style.top = activeData.y + 'px';
+
+            const bottomThreshold = window.innerHeight - 80;
+            if (activeData.y > bottomThreshold) {
+                checkScore();
+            }
+        }
+        
+        if(lives > 0) {
+            gameLoopId = requestAnimationFrame(gameLoop);
+        }
+    }
+
+    function checkScore() {
+        const rect = activeWord.getBoundingClientRect();
+        const centerX = rect.left + (rect.width / 2);
+        const laneWidth = window.innerWidth / 3;
+        
+        let actualLane = 0;
+        if (centerX > laneWidth) actualLane = 1;
+        if (centerX > laneWidth * 2) actualLane = 2;
+
+        if (actualLane === activeData.type) {
+            handleSuccess();
+        } else {
+            handleFail(actualLane);
+        }
+
+        if(activeWord) activeWord.remove();
+        activeWord = null;
+        activeData = null;
+    }
+
+    function handleSuccess() {
+        streak++;
+        if(streak > bestStreak) bestStreak = streak;
+
+        // Calc Multiplier
+        if(streak < 5) multiplier = 1;
+        else if(streak < 10) multiplier = 2;
+        else if(streak < 20) multiplier = 3;
+        else multiplier = 5;
+
+        let points = 100 * multiplier;
+        score += points;
+
+        updateUI();
+        flashLane(activeData.type, 'rgba(0, 255, 0, 0.5)');
+    }
+
+    function handleFail(wrongLane) {
+        streak = 0;
+        multiplier = 1;
+        lives--;
+        
+        flashLane(wrongLane, 'rgba(255, 0, 0, 0.5)');
+        updateUI();
+
+        if (lives <= 0) {
+            endGame();
+        }
+    }
+
+    function endGame() {
+        document.getElementById('final-score').innerText = score;
+        document.getElementById('final-best-streak').innerText = bestStreak;
+        document.getElementById('game-over-screen').classList.remove('hidden');
+    }
+
+    function flashLane(index, color) {
+        const ids = ['lane-past', 'lane-present', 'lane-future'];
+        const lane = document.getElementById(ids[index]);
+        if(lane) {
+            const oldBg = getComputedStyle(lane).background;
+            lane.style.transition = 'none';
+            lane.style.background = color;
+            setTimeout(() => {
+                lane.style.transition = 'background 0.5s';
+                lane.style.background = oldBg;
+            }, 200);
+        }
+    }
+
+    function updateUI() {
+        scoreDisplay.innerText = score;
+        streakDisplay.innerText = streak;
+        multiplierDisplay.innerText = "x" + multiplier;
+        
+        let hearts = "";
+        for(let i=0; i<lives; i++) hearts += "❤";
+        livesDisplay.innerText = hearts;
+    }
+
+    // --- INPUT ---
+
+    // Double Tap detection
+    document.addEventListener('touchstart', (e) => {
+        const currentTime = new Date().getTime();
+        const tapLength = currentTime - lastTap;
+        
+        if (tapLength < 300 && tapLength > 0) {
+            // Double Tap Detected
+            e.preventDefault();
+            if(activeWord) activeData.y += 400; 
+        } else {
+            // Single Tap start drag
+            if (activeWord && lives > 0) activeData.isDragging = true;
+        }
+        lastTap = currentTime;
+    }, {passive: false});
+
+    document.addEventListener('touchmove', (e) => {
+        if (activeData && activeData.isDragging) {
+            e.preventDefault(); 
+            const touchX = e.touches[0].clientX;
+            activeWord.style.left = touchX + 'px';
+            
+            const laneWidth = window.innerWidth / 3;
+            if (touchX < laneWidth) activeData.currentLaneIndex = 0;
+            else if (touchX < laneWidth*2) activeData.currentLaneIndex = 1;
+            else activeData.currentLaneIndex = 2;
+        }
+    }, {passive: false});
+
+    document.addEventListener('touchend', () => {
+        if(activeData) {
+            activeData.isDragging = false;
+            updateHorizontalPos(); 
+        }
+    });
+
+    document.addEventListener('keydown', (e) => {
+        if (!activeWord || lives <= 0) return;
+        if (e.key === 'ArrowLeft') {
+            if (activeData.currentLaneIndex > 0) {
+                activeData.currentLaneIndex--;
+                updateHorizontalPos();
+            }
+        } else if (e.key === 'ArrowRight') {
+            if (activeData.currentLaneIndex < 2) {
+                activeData.currentLaneIndex++;
+                updateHorizontalPos();
+            }
+        } else if (e.key === 'ArrowDown') {
+            activeData.y += (window.innerHeight * 0.1); 
+        }
+    });
+
+</script>
+</body>
+</html>
